@@ -26,7 +26,7 @@ Each flight represents one leg. Enter a connecting itinerary as separate flights
 
 ## Explore and correct your history
 
-- Select a flight to focus its route. Select it again for the overview. [Repeat and return flights](docs/repeated-flights.png) have slightly separated curves. Hover to see each flight number, direction and date. Click a curve to select that flight and list all visible trips between those airports.
+- Select a flight to focus its route. Select it again for the overview. [Repeat and return flights](docs/repeated-flights.png) share one line. Hover over a shared line to see its flight count. Click it to list the matching trips in both directions.
 - Search and filter by departure year. The totals follow the current filters. Click the distance total to switch between miles and kilometers. Lines and distances represent great-circle estimates.
 - Right-click a flight to edit it or delete it after confirmation. On a Mac you can also Control-click. With a keyboard, focus a row and press Shift+F10. On a touch screen, press and hold a row.
 - The logo comes from the airline code in the flight number. An unknown logo falls back to the code. Hover over a route in the list to see both full airport names.
