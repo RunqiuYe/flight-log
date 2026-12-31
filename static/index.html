@@ -48,7 +48,7 @@
       </div>
       <div id="loadError" role="alert" hidden></div>
       <div id="logged" hidden>
-        <div class="historyTools"><label class="search"><svg><use href="#search"/></svg><input id="filter" aria-label="Filter flights" placeholder="Search flights or airports" type="search"></label>
+        <div class="historyTools"><label class="search"><svg><use href="#search"/></svg><input id="filter" aria-label="Search flights or airports" placeholder="Search flights" type="search"></label>
           <button class="primary add"><svg><use href="#plus"/></svg>Add</button></div>
         <div id="match" hidden><span></span><button class="icon" aria-label="Clear route filter"><svg><use href="#close"/></svg></button></div>
         <div id="list"></div>
@@ -103,6 +103,10 @@
     <div class="credits">Natural Earth · OurAirports</div>
   </section>
 </main>
+<div id="flightMenu" role="menu" aria-label="Flight actions" hidden>
+  <button type="button" role="menuitem" id="editFlight"><svg><use href="#edit"/></svg>Edit flight</button>
+  <button type="button" role="menuitem" id="removeFlight"><svg><use href="#remove"/></svg>Delete flight</button>
+</div>
 <div role="status" id="toast" hidden></div>
 <dialog id="confirmDelete">
   <h2>Delete flight?</h2><p></p><div class="actions"><button class="text" id="keep">Cancel</button><button class="primary" id="delete">Delete flight</button></div>
@@ -110,6 +114,7 @@
 <dialog id="about">
   <h2>About Flightlog</h2>
   <p>Enter the flight number, local departure date and both airports. Select a map marker to start a flight, or choose a route to see its flights. Click the distance total to switch units.</p>
+  <p>Right-click a flight to edit or delete it. You can also press Shift+F10 on a focused flight or press and hold on a touchscreen.</p>
   <p>The map shows great-circle connections. Distances are estimates. No online lookup is used.</p>
   <p>Flights are saved on this Mac in <code>data/flights.sqlite3</code> inside the project. Stop the server before copying it for backup.</p>
   <p>Map data by Natural Earth. Airport data from OurAirports.</p>

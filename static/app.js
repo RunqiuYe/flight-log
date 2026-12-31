@@ -3,6 +3,7 @@ import {createMap,miles} from './map.js';
 const $ = id => document.getElementById(id);
 const main = document.querySelector('main');
 let flights = [], airports = [], map, selected = null, routeFilter = null, draft = null;
+let airlineCatalog;
 let editing = null, airport = null, metric = false, pending = false, toastTimer;
 const pickers = {};
 const fmt = new Intl.DateTimeFormat('en-US', {month:'short', day:'numeric', year:'numeric', timeZone:'UTC'});
@@ -176,14 +177,116 @@ function visibleFlights() {
 function drawMap(refit) {
   map?.show(draft ? flights.filter(f => f.id !== editing) : visibleFlights(),selected,draft,refit);
 }
+
+function airlineLogo(number) {
+  // IATA codes may contain digits (F9, 3U). ICAO prefixes have three letters.
+  const prefix = number.match(/^[A-Z]{3}(?=\d)/)?.[0] || number.slice(0,2);
+  const code = airlineCatalog?.icao[prefix] || prefix;
+  const airline = airlineCatalog?.airlines[code];
+  const mark = node('span',null,'airline');
+  if (!airline) {
+    mark.textContent = prefix;
+    return mark;
+  }
+  const img = node('img');
+  img.src = 'data:image/png;base64,' + airline.png;
+  img.alt = mark.title = airline.name;
+  img.draggable = false;
+  img.onerror = () => mark.textContent = prefix;
+  mark.append(img);
+  return mark;
+}
+
+function cityLabel(airport) {
+  // Some municipality fields include a region or island after the city.
+  return airport.city?.split(',')[0].trim() || airport.code;
+}
+
+const flightMenu = $('flightMenu');
+let menuTarget = null;
+function closeFlightMenu(restoreFocus=false) {
+  if (!menuTarget) return;
+  const {button} = menuTarget;
+  menuTarget = null;
+  flightMenu.hidden = true;
+  button.setAttribute('aria-expanded','false');
+  if (restoreFocus) button.focus({preventScroll:true});
+}
+function openFlightMenu(button,flight,x,y) {
+  closeFlightMenu();
+  menuTarget = {button,flight};
+  button.setAttribute('aria-expanded','true');
+  flightMenu.hidden = false;
+  flightMenu.style.left = Math.max(6,Math.min(x,innerWidth-flightMenu.offsetWidth-6))+'px';
+  flightMenu.style.top = Math.max(6,Math.min(y,innerHeight-flightMenu.offsetHeight-6))+'px';
+  $('editFlight').focus({preventScroll:true});
+}
+function bindFlightMenu(button,flight) {
+  button.setAttribute('aria-haspopup','menu');
+  button.setAttribute('aria-expanded','false');
+  button.setAttribute('aria-keyshortcuts','Shift+F10');
+  button.oncontextmenu = e => {
+    e.preventDefault();
+    openFlightMenu(button,flight,e.clientX,e.clientY);
+  };
+  button.onkeydown = e => {
+    if (e.key !== 'ContextMenu' && !(e.key === 'F10' && e.shiftKey)) return;
+    e.preventDefault();
+    const box = button.getBoundingClientRect();
+    openFlightMenu(button,flight,box.left+box.width/2,box.top+box.height/2);
+  };
+  // Some touch browsers have no native contextmenu event for buttons.
+  let hold;
+  button.ontouchstart = e => {
+    if (e.touches.length !== 1) return;
+    const {clientX,clientY} = e.touches[0];
+    hold = setTimeout(()=>openFlightMenu(button,flight,clientX,clientY),550);
+  };
+  button.ontouchmove = button.ontouchcancel = () => clearTimeout(hold);
+  button.ontouchend = e => {
+    clearTimeout(hold);
+    if (menuTarget?.button === button && e.cancelable) e.preventDefault();
+  };
+}
+$('editFlight').onclick = () => {
+  const {flight} = menuTarget;
+  closeFlightMenu();
+  startForm(flight);
+};
+$('removeFlight').onclick = () => {
+  const {flight} = menuTarget;
+  closeFlightMenu(true);
+  confirmRemoval(flight);
+};
+flightMenu.onkeydown = e => {
+  if (e.key === 'Tab') {closeFlightMenu(true); return;}
+  if (!['Escape','ArrowDown','ArrowUp','Home','End'].includes(e.key)) return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (e.key === 'Escape') return closeFlightMenu(true);
+  const last = e.key === 'End' || (e.key !== 'Home' && e.target === $('editFlight'));
+  $(last ? 'removeFlight' : 'editFlight').focus();
+};
+document.addEventListener('pointerdown',e=>{
+  if (!flightMenu.contains(e.target)) closeFlightMenu();
+});
+window.addEventListener('blur',()=>closeFlightMenu());
+window.addEventListener('resize',()=>closeFlightMenu());
+$('list').addEventListener('scroll',()=>closeFlightMenu());
+
 function flightRow(f) {
   const row = node('div',null,'row'+(selected===f.id?' active':''));
   const pick = node('button',null,'choose');
-  const trip = node('div',null,'trip');
-  trip.append(f.from.code,icon('plane'),f.to.code);
-  pick.append(trip,node('span',f.number+'  ·  '+dateLabel(f.date),'meta'));
-  pick.title = location(f.from)+' → '+location(f.to);
+  const trip = node('span',null,'trip');
+  trip.append(node('span',cityLabel(f.from),'city'),icon('plane'),node('span',cityLabel(f.to),'city'));
+  const meta = node('span',null,'meta');
+  meta.append(node('b',f.number),node('span',f.from.code+'–'+f.to.code),node('span',dateLabel(f.date)));
+  const logo = airlineLogo(f.number);
+  pick.append(logo,trip,meta);
+  pick.title = f.from.name+' ('+f.from.code+') → '+f.to.name+' ('+f.to.code+')';
+  pick.setAttribute('aria-label',[logo.title,f.number,dateLabel(f.date),f.from.city,pick.title,f.to.city].filter(Boolean).join(', '));
   pick.setAttribute('aria-pressed',String(selected===f.id));
+  bindFlightMenu(pick,f);
   pick.onclick = () => {
     selected = selected===f.id ? null : f.id;
     dismissAirport();
@@ -195,17 +298,10 @@ function flightRow(f) {
     drawMap(true);
   };
   row.append(pick);
-  for (const [action,fn] of [['edit',()=>startForm(f)],['remove',()=>confirmRemoval(f)]]) {
-    const btn = node('button',null,'icon '+action);
-    btn.title = (action==='edit'?'Edit ':'Delete ')+f.number;
-    btn.setAttribute('aria-label',btn.title);
-    btn.append(icon(action));
-    btn.onclick = fn;
-    row.append(btn);
-  }
   return row;
 }
 function render(refit=true) {
+  closeFlightMenu();
   const years = [...new Set(flights.map(f=>f.date.slice(0,4)))];
   const year = $('year').value;
   $('year').replaceChildren(new Option('All years',''), ...years.map(y=>new Option(y,y)));
@@ -406,7 +502,10 @@ document.addEventListener('keydown',e=>{
 
 async function init() {
   try {
-    [flights,airports] = await Promise.all([api(), fetch('geo/airports.json').then(r=>r.json())]);
+    [flights,airports,airlineCatalog] = await Promise.all([
+      api(), fetch('geo/airports.json').then(r=>r.json()),
+      fetch('vendor/airlines.json').then(r=>r.ok ? r.json() : null).catch(()=>null)
+    ]);
     for (const a of airports) {
       a.cityKey = normalize(a.city);
       a.nameKey = normalize(a.name);

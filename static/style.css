@@ -1,5 +1,5 @@
 @font-face{font-family:Inter;src:url(vendor/inter.woff2) format("woff2");font-weight:100 900;font-display:swap}
-:root{font:14px Inter,system-ui,sans-serif;color:#142039;--blue:#2065ee;--muted:#64738a;--line:#e6eaf1;--pad:26px;--side:clamp(352px,28vw,425px)}
+:root{font:14px Inter,system-ui,sans-serif;color:#142039;--blue:#2065ee;--muted:#64738a;--line:#e6eaf1;--pad:26px;--side:clamp(376px,28vw,425px)}
 *{box-sizing:border-box}
 body,h1,h2,h3,p{margin:0}
 body{background:#bad9f2}
@@ -53,16 +53,26 @@ input:focus,.search:focus-within{border-color:var(--blue);box-shadow:0 0 0 3px #
 #match{justify-content:space-between;font-size:13px;color:var(--blue);font-weight:600;padding-left:10px;margin:0 var(--pad) 8px;background:#edf4ff;border-radius:9px}
 #list{overflow:auto;padding:0 12px 14px;min-height:0}
 .group{color:#78869b;font-weight:620;font-size:11px;text-transform:uppercase;letter-spacing:1.1px;padding:13px 14px 6px}
-.row{padding:14px;border-bottom:1px solid #ecf0f5;display:flex;align-items:center;gap:1px;position:relative}
-.row:hover,.row.active{border-radius:12px;background:#f4f7fc;border-color:transparent}
+.row{border-bottom:1px solid #ecf0f5}
+.row:hover,.row:has([aria-expanded=true]),.row.active{border-radius:12px;background:#f4f7fc;border-color:transparent}
 .row.active{background:#ebf3ff}
-.row .choose{flex:1;flex-direction:column;align-items:stretch;gap:7px}
-.trip{display:flex;align-items:center;gap:9px;font-size:18px;font-weight:680;letter-spacing:-.3px}
-.trip svg{transform:rotate(90deg);color:var(--blue);width:17px}
-.meta{font-size:12px;color:var(--muted);font-weight:480;text-align:left}
-.row .icon{width:32px;height:32px;color:#6b7e98}
-.row .icon:hover{background:#dfebff;color:var(--blue)}
-.row .remove:hover{background:#fee9ee;color:#b72339}
+.choose{display:grid;width:100%;grid-template-columns:36px minmax(0,1fr);gap:6px 13px;align-items:center;padding:14px;text-align:left;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+.airline{display:grid;place-items:center;width:36px;height:36px;grid-row:1/3;border-radius:10px;overflow:hidden;color:#3963a0;background:#eaf1fe;font-size:12px;font-weight:680}
+.airline img{width:100%;height:100%;object-fit:contain;background:white;pointer-events:none}
+.trip{display:grid;grid-template-columns:minmax(0,1fr) 18px minmax(0,1fr);align-items:center;gap:6px;overflow-wrap:anywhere}
+.trip .city{font-size:16px;line-height:20px;font-weight:665;letter-spacing:-.45px}
+.trip svg{transform:rotate(90deg);color:var(--blue);width:16px;justify-self:center}
+.trip .city:last-child{text-align:right}
+.meta{display:flex;align-items:baseline;gap:7px;font-size:11.5px;color:var(--muted);font-weight:480;flex-wrap:wrap}
+.meta b{font-weight:630;color:#43536b}
+.meta span:last-child{margin-left:auto}
+.meta b::after{content:"·";margin-left:7px;color:#96a5b9}
+#flightMenu{position:fixed;z-index:6;background:white;min-width:166px;padding:5px;border:1px solid #dfe5ed;border-radius:12px;box-shadow:0 5px 22px #172c5226,0 1px 4px #172c520b}
+#flightMenu button{display:flex;justify-content:flex-start;gap:10px;padding:11px;width:100%;border-radius:7px;font-size:13px}
+#flightMenu svg{width:16px;height:16px}
+#flightMenu button:hover,#flightMenu button:focus-visible{color:var(--blue);background:#eef4ff;outline:none}
+#flightMenu #removeFlight{color:#c52d40}
+#flightMenu #removeFlight:hover,#flightMenu #removeFlight:focus-visible{background:#fff1f2}
 .noMatch{color:var(--muted);text-align:center;padding:36px 14px}
 #editor{border-top:1px solid var(--line);margin:0 var(--pad);padding:0 2px 18px;flex:1;overflow:auto;scrollbar-width:thin}
 #editor .title{margin:18px 0 23px}
@@ -147,4 +157,6 @@ dialog code{font-size:13px}
   .mapTop .options{max-height:25vh}
   main.editing .zoom,main.editing .mapTop,main.editing .credits{display:none}
   input{font-size:16px}
+  .choose{padding:13px 8px;column-gap:10px}
+  .group{padding-inline:8px}
 }

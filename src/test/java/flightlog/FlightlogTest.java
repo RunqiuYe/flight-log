@@ -99,6 +99,12 @@ class FlightlogTest {
     void servesOnlyAppFilesAndLocalRequests() throws Exception {
         assertTrue(server.getAddress().getAddress().isLoopbackAddress());
         assertTrue(send(request("/")).body().contains("Flightlog"));
+        var catalog = send(request("/vendor/airlines.json"));
+        assertEquals(200, catalog.statusCode());
+        var carriers = com.google.gson.JsonParser.parseString(catalog.body()).getAsJsonObject();
+        assertEquals("UA", carriers.getAsJsonObject("icao").get("UAL").getAsString());
+        assertTrue(carriers.getAsJsonObject("airlines").getAsJsonObject("F9")
+                .get("png").getAsString().startsWith("iVBORw0KGgo"));
         assertEquals(404, send(request("/data/history.sqlite3")).statusCode());
         assertEquals(403, send(request("/api/flights").header("Origin","https://example.org")).statusCode());
         assertEquals(415, send(request("/api/flights").POST(HttpRequest.BodyPublishers.ofString("{}"))).statusCode());

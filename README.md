@@ -2,7 +2,7 @@
 
 A personal flight history with a local Java server, SQLite storage and a 2D world map. The app starts with an empty history. The screenshot uses fictional test records.
 
-![Flightlog with an example transpacific route selected](docs/sample.png)
+![Flightlog history with airline logos, cities and airport codes](docs/sample.png)
 
 ## Start from Terminal
 
@@ -28,7 +28,8 @@ Each flight represents one leg. Enter a connecting itinerary as separate flights
 
 - Select a flight to focus its route. Select it again for the overview. [Repeat and return flights](docs/repeated-flights.png) have slightly separated curves. Hover to see each flight number, direction and date. Click a curve to select that flight and list all visible trips between those airports.
 - Search and filter by departure year. The totals follow the current filters. Click the distance total to switch between miles and kilometers. Lines and distances represent great-circle estimates.
-- Use the pencil to edit a record or the trash icon to delete it after confirmation.
+- Right-click a flight to edit it or delete it after confirmation. On a Mac you can also Control-click. With a keyboard, focus a row and press Shift+F10. On a touch screen, press and hold a row.
+- The logo comes from the airline code in the flight number. An unknown logo falls back to the code. Hover over a route in the list to see both full airport names.
 - Drag the map to pan. Use the wheel or zoom buttons, then the fit control to return to the routes. The layers button controls terrain, labels and nearby airport markers.
 
 ## Storage and backup
@@ -43,4 +44,5 @@ Run `gradle test` to exercise the API, including restarts against temporary data
 
 - Java source and tests live under `src/`. Static browser assets live under `static/`.
 - The airport index is derived from the public-domain [OurAirports directory](https://ourairports.com/data/). To rebuild the bundled index from an updated CSV, run `node tools/airports.cjs /path/to/airports.csv`. Node is optional for development.
+- The offline [airline logo collection](https://github.com/spydogenesis/airlines-logo/tree/8c5f1ae3d25538bd1b649a7ad85b902528c612b6) uses the square icons from `200x200_v2`. Logos belong to their respective airlines and are used for identification. Run `node tools/airlines.cjs /path/to/airlines-logo` with the extracted collection to regenerate the catalog.
 - The map uses [Natural Earth shaded relief](https://www.naturalearthdata.com/downloads/50m-raster-data/50m-shaded-relief/) and [world-atlas country boundaries](https://github.com/topojson/world-atlas). D3, TopoJSON and Inter are bundled locally. Their license files are in `static/vendor/`.
