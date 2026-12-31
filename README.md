@@ -26,7 +26,7 @@ Each flight represents one leg. Enter a connecting itinerary as separate flights
 
 ## Explore and correct your history
 
-- Select a flight to focus its route. Select it again for the overview. Click a route on the map to filter the list to that airport pair.
+- Select a flight to focus its route. Select it again for the overview. [Repeat and return flights](docs/repeated-flights.png) have slightly separated curves. Hover to see each flight number, direction and date. Click a curve to select that flight and list all visible trips between those airports.
 - Search and filter by departure year. The totals follow the current filters. Click the distance total to switch between miles and kilometers. Lines and distances represent great-circle estimates.
 - Use the pencil to edit a record or the trash icon to delete it after confirmation.
 - Drag the map to pan. Use the wheel or zoom buttons, then the fit control to return to the routes. The layers button controls terrain, labels and nearby airport markers.
@@ -39,8 +39,8 @@ For a different port or database, set `FLIGHTLOG_PORT` or `FLIGHTLOG_DB` when st
 
 ## Development
 
-Run `gradle test` to exercise the API, including restarts against temporary databases. Run `gradle installDist` to build the terminal launcher at `build/install/flightlog/bin/flightlog`. Start it from the project root for the default database location.
+Run `gradle test` to exercise the API, including restarts against temporary databases. Run `node --test tests/routes.test.mjs` with Node 22.12+ to check map geometry and selection. Run `gradle installDist` to build the terminal launcher at `build/install/flightlog/bin/flightlog`. Start it from the project root for the default database location.
 
 - Java source and tests live under `src/`. Static browser assets live under `static/`.
-- The airport index is derived from the public-domain [OurAirports directory](https://ourairports.com/data/). To rebuild the bundled index from an updated CSV, run `node tools/airports.cjs /path/to/airports.csv`. Node is only needed to regenerate this file.
+- The airport index is derived from the public-domain [OurAirports directory](https://ourairports.com/data/). To rebuild the bundled index from an updated CSV, run `node tools/airports.cjs /path/to/airports.csv`. Node is optional for development.
 - The map uses [Natural Earth shaded relief](https://www.naturalearthdata.com/downloads/50m-raster-data/50m-shaded-relief/) and [world-atlas country boundaries](https://github.com/topojson/world-atlas). D3, TopoJSON and Inter are bundled locally. Their license files are in `static/vendor/`.

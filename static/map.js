@@ -77,6 +77,70 @@ function arc(a, b) {
   });
 }
 
+// Give both directions a common orientation. Otherwise reversing the
+// endpoints also reverses the normal and can put two trips on the same line.
+export function flightCurves(flights, selected, preview) {
+  const groups = new Map();
+  const entries = [...flights];
+  if (preview?.from && preview.to && preview.from.id !== preview.to.id) entries.push(preview);
+  for (const flight of entries) {
+    const {from,to} = flight;
+    const [a,b] = from.id < to.id ? [from,to] : [to,from];
+    const key = a.id + '-' + b.id;
+    if (!groups.has(key)) groups.set(key, {points:arc(a,b), trips:[]});
+    groups.get(key).trips.push(flight);
+  }
+  const curves = [];
+  for (const {points,trips} of groups.values()) {
+    // Assign positions before highlighting so selecting a trip never moves it.
+    trips.sort((a,b) => a.from.id - b.from.id || (a.id ?? Infinity) - (b.id ?? Infinity));
+    const ids = trips.filter(f => f !== preview).map(f => f.id);
+    trips.forEach((flight,i) => {
+      const active = preview ? flight === preview : flight.id === selected;
+      curves.push({flight, ids, active, points, index:i, count:trips.length});
+    });
+  }
+  return curves.sort((a,b) => Number(a.active) - Number(b.active));
+}
+
+// Use screen pixels for line spacing and taper to zero at the airport pins.
+// Compute normals before wrapping longitude to keep Pacific routes smooth.
+export function spreadCurve({points,index,count}, width, height) {
+  if (count === 1) return {points, gap:0};
+  const end = points.length - 1;
+  const span = Math.hypot((points[end][0]-points[0][0])*width, (points[end][1]-points[0][1])*height);
+  const gap = Math.min(6, 44/(count-1), span*.16/(count-1));
+  const offset = (index - (count-1)/2) * gap;
+  const shifted = points.map(([x,y],i) => {
+    if (i === 0 || i === end) return points[i];
+    const dx = (points[i+1][0]-points[i-1][0])*width;
+    const dy = (points[i+1][1]-points[i-1][1])*height;
+    const t = i / end;
+    const scale = 4*t*(1-t)*offset / (Math.hypot(dx,dy) || 1);
+    return [x-dy*scale/width, y+dx*scale/height];
+  });
+  return {points:shifted,gap};
+}
+
+// Adjacent curves have overlapping click targets. Pick the closest segment
+// in CSS pixels, skipping breaks where the map wraps around the world.
+export function nearestCurve(paths, x, y, worldWidth) {
+  let best = 7 * 7, match;
+  for (const {points,route} of paths) {
+    if (route.flight.id == null) continue;
+    for (let i=1; i<points.length; i++) {
+      const [ax,ay] = points[i-1], [bx,by] = points[i];
+      if (x < Math.min(ax,bx)-7 || x > Math.max(ax,bx)+7 ||
+          y < Math.min(ay,by)-7 || y > Math.max(ay,by)+7 || Math.abs(bx-ax)>worldWidth/2) continue;
+      const dx = bx-ax, dy = by-ay;
+      const t = clamp(((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy || 1), 0, 1);
+      const distance = (x-ax-t*dx)**2 + (y-ay-t*dy)**2;
+      if (distance <= best) {best = distance; match = route;}
+    }
+  }
+  return match;
+}
+
 export async function createMap(airports, onAirport, onRoute) {
   const $ = id => document.getElementById(id);
   const canvas = document.querySelector('canvas');
@@ -130,7 +194,7 @@ export async function createMap(airports, onAirport, onRoute) {
   function fit() {
     autoFit = true;
     const selected = routes.filter(r => r.active);
-    const points = (selected.length ? selected : routes).flatMap(r => r.points);
+    const points = [...new Set((selected.length ? selected : routes).map(r => r.points))].flat();
     if (!points.length) {
       zoom = 1; cx = .015; cy = -.047;
     } else {
@@ -205,20 +269,22 @@ export async function createMap(airports, onAirport, onRoute) {
     context.lineJoin = 'round';
     const highlight = routes.some(r => r.active);
     for (const route of routes) {
+      const curve = spreadCurve(route, width(), height());
+      const points = curve.points.map(screen);
       const path = new Path2D();
       let previous;
-      for (const p of route.points) {
-        const [x,y] = screen(p);
+      for (const [x,y] of points) {
         if (previous === undefined || Math.abs(previous-x) > width()/2) path.moveTo(x,y);
         else path.lineTo(x,y);
         previous = x;
       }
       const dim = highlight && !route.active;
+      const weight = route.active ? 3.5 : curve.gap ? clamp(curve.gap*.5,1,2.4) : 2.4;
       context.strokeStyle = dim ? '#ffffff55' : '#ffffffdf';
-      context.lineWidth = route.active ? 6 : 4.5; context.stroke(path);
+      context.lineWidth = weight * 1.8; context.stroke(path);
       context.strokeStyle = dim ? '#5176b961' : route.active ? '#1754eb' : '#266deeeb';
-      context.lineWidth = route.active ? 3.5 : 2.4; context.stroke(path);
-      paths.push({path,route});
+      context.lineWidth = weight; context.stroke(path);
+      paths.push({points,route});
     }
 
     pins = [];
@@ -259,14 +325,11 @@ export async function createMap(airports, onAirport, onRoute) {
     const marker = pins.find(p => (Math.hypot(p.x-x,p.y-y)<10) ||
       (Math.abs(p.tx-x)<p.length/2+3 && Math.abs(p.y-y)<10));
     if (marker) return {a:marker.a, text:marker.a.code + ' · ' + marker.a.name};
-    context.lineWidth = 13;
-    const ratio = context.getTransform().a;
-    const route = paths.findLast(p => context.isPointInStroke(p.path,x*ratio,y*ratio))?.route;
-    if (route && route.ids.length) {
-      const reverse = routes.find(r => r.from.id === route.to.id && r.to.id === route.from.id);
-      const ids = route.ids.concat(reverse?.ids || []);
-      const pair = route.from.code+(reverse ? ' ↔ ' : ' → ')+route.to.code;
-      return {route:{ids}, text:pair+' · '+ids.length+(ids.length>1?' flights':' flight')};
+    const route = nearestCurve(paths,x,y,width());
+    if (route) {
+      const {number,date,from,to} = route.flight;
+      const count = route.ids.length > 1 ? ' · '+route.ids.length+' flights' : '';
+      return {route, text:number+' · '+from.code+' → '+to.code+' · '+date+count};
     }
   }
 
@@ -301,7 +364,7 @@ export async function createMap(airports, onAirport, onRoute) {
     if (down && !down.moved) {
       const found = hit(e.offsetX,e.offsetY);
       if (found?.a) onAirport(found.a);
-      else if (found?.route) onRoute(found.route.ids);
+      else if (found?.route) onRoute(found.route.ids, found.route.flight.id);
     }
     down = null;
   });
@@ -331,23 +394,12 @@ export async function createMap(airports, onAirport, onRoute) {
   resize();
   return {
     show(flights,selected,preview,refit) {
-      const grouped = new Map(), stops = new Map();
-      for (const f of flights) {
-        const {from,to} = f;
-        const key = from.id+'-'+to.id;
-        if (!grouped.has(key)) grouped.set(key,{from,to,points:arc(from,to),ids:[],active:false});
-        const group = grouped.get(key);
-        group.ids.push(f.id);
-        if (selected === f.id && !preview) group.active = true;
-        stops.set(from.id,from); stops.set(to.id,to);
-      }
-      if (preview) {
-        const {from,to} = preview;
+      routes = flightCurves(flights,selected,preview);
+      const stops = new Map();
+      for (const {from,to} of preview ? [...flights,preview] : flights) {
         if (from) stops.set(from.id,from);
         if (to) stops.set(to.id,to);
-        if (from && to && from.id !== to.id) grouped.set('draft',{from,to,points:arc(from,to),active:true,ids:[]});
       }
-      routes = [...grouped.values()].sort((a,b) => Number(a.active)-Number(b.active));
       marked = [...stops.values()];
       if (refit) fit(); else schedule();
     },

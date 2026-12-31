@@ -253,12 +253,13 @@ function selectAirport(a) {
   $('airportInfo').querySelector('p').textContent = a.name+' · '+a.country;
   map?.focus(a);
 }
-function selectRoute(ids) {
+function selectRoute(ids, flightId) {
   if (!ids.length || draft) return;
   main.classList.remove('full');
   routeFilter = ids;
-  selected = ids[0];
+  selected = flightId;
   render(false);
+  $('list').querySelector('.row.active')?.scrollIntoView({block:'nearest'});
 }
 function setAirport(field,a) {
   draft[field] = a;
