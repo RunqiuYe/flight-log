@@ -30,7 +30,9 @@ Each flight represents one leg. Enter a connecting itinerary as separate flights
 - Search and filter by departure year. The totals follow the current filters. Click the distance total to switch between miles and kilometers. Lines and distances represent great-circle estimates.
 - Right-click a flight to edit it or delete it after confirmation. On a Mac you can also Control-click. With a keyboard, focus a row and press Shift+F10. On a touch screen, press and hold a row.
 - The logo comes from the airline code in the flight number. An unknown logo falls back to the code. Hover over a route in the list to see both full airport names.
-- Drag the map to pan. Use the wheel or zoom buttons, then the fit control to return to the routes. The layers button controls terrain, labels and nearby airport markers.
+- Drag the map to pan. Use the wheel or zoom buttons, then the fit control to return to the routes.
+- Open [Map layers](docs/map-styles.png) in the upper right to choose **Light**, **Dark**, **Satellite** or **Night**. Night is the default. Flightlog remembers your last choice in this browser. Switching styles keeps the current view and flight selection.
+- All four styles work offline. Use the same menu to toggle map labels and nearby airport markers. Light and Dark also have optional terrain shading.
 
 ## Storage and backup
 
@@ -46,3 +48,4 @@ Run `gradle test` to exercise the API, including restarts against temporary data
 - The airport index is derived from the public-domain [OurAirports directory](https://ourairports.com/data/). To rebuild the bundled index from an updated CSV, run `node tools/airports.cjs /path/to/airports.csv`. Node is optional for development.
 - The offline [airline logo collection](https://github.com/spydogenesis/airlines-logo/tree/8c5f1ae3d25538bd1b649a7ad85b902528c612b6) uses the square icons from `200x200_v2`. Logos belong to their respective airlines and are used for identification. Run `node tools/airlines.cjs /path/to/airlines-logo` with the extracted collection to regenerate the catalog.
 - The map uses [Natural Earth shaded relief](https://www.naturalearthdata.com/downloads/50m-raster-data/50m-shaded-relief/) and [world-atlas country boundaries](https://github.com/topojson/world-atlas). D3, TopoJSON and Inter are bundled locally. Their license files are in `static/vendor/`.
+- Satellite uses NASA Earth Observatory’s [Blue Marble Next Generation](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/) with topography and bathymetry (July 2004). Night uses [Black Marble](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/) (2016). Both are static global images with limited detail at close zoom levels.

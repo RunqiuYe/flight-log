@@ -18,6 +18,7 @@ import static flightlog.FlightStore.JSON;
 public final class Main {
     private static final Set<String> FILES = Set.of("/index.html", "/style.css", "/app.js", "/map.js",
             "/logo.svg", "/tickets.svg", "/geo/airports.json", "/geo/countries-50m.json", "/geo/relief.jpg",
+            "/geo/blue-marble.jpg", "/geo/black-marble.jpg",
             "/vendor/d3.min.js", "/vendor/topojson-client.min.js", "/vendor/inter.woff2",
             "/vendor/airlines.json");
     private static final Map<String,String> TYPES = Map.of("html","text/html; charset=utf-8",

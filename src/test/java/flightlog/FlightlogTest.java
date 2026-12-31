@@ -96,6 +96,16 @@ class FlightlogTest {
     }
 
     @Test
+    void servesOfflineMapImages() throws Exception {
+        for (var file : new String[]{"relief.jpg", "blue-marble.jpg", "black-marble.jpg"}) {
+            var response = client.send(request("/geo/" + file).build(), HttpResponse.BodyHandlers.ofByteArray());
+            assertEquals(200, response.statusCode(), file);
+            assertEquals("image/jpeg", response.headers().firstValue("Content-Type").orElseThrow());
+            assertTrue(response.body().length > 0, file);
+        }
+    }
+
+    @Test
     void servesOnlyAppFilesAndLocalRequests() throws Exception {
         assertTrue(server.getAddress().getAddress().isLoopbackAddress());
         assertTrue(send(request("/")).body().contains("Flightlog"));

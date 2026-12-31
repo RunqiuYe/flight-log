@@ -81,11 +81,20 @@
     <div class="mapTop">
       <button class="icon float" id="togglePanel" title="Toggle flight log" aria-label="Toggle flight log"><svg><use href="#collapse"/></svg></button>
       <div class="combo search float"><svg><use href="#search"/></svg><input type="search" id="mapSearch" placeholder="Find an airport" aria-label="Find an airport"><div class="options" hidden></div></div>
-      <button class="icon float" id="layerButton" title="Map layers" aria-label="Map layers" aria-expanded="false"><svg><use href="#layers"/></svg></button>
+      <button class="icon float" id="layerButton" title="Map layers" aria-label="Map layers" aria-expanded="false" aria-controls="layersPanel" disabled><svg><use href="#layers"/></svg></button>
       <div class="float" id="layersPanel" hidden>
+        <fieldset id="mapStyles">
+          <legend>Map style</legend>
+          <div>
+            <label><input type="radio" name="mapStyle" value="light"><canvas width="224" height="104" aria-hidden="true"></canvas>Light</label>
+            <label><input type="radio" name="mapStyle" value="dark"><canvas width="224" height="104" aria-hidden="true"></canvas>Dark</label>
+            <label><input type="radio" name="mapStyle" value="satellite"><canvas width="224" height="104" aria-hidden="true"></canvas>Satellite</label>
+            <label><input type="radio" name="mapStyle" value="night" checked><canvas width="224" height="104" aria-hidden="true"></canvas>Night</label>
+          </div>
+        </fieldset>
         <label><input type="checkbox" id="showAirports" checked>Airport markers</label>
         <label><input type="checkbox" id="showLabels" checked>Map labels</label>
-        <label><input type="checkbox" id="showTerrain" checked>Terrain</label>
+        <label><input type="checkbox" id="showTerrain">Terrain</label>
       </div>
     </div>
     <div id="mapTip" hidden></div>
@@ -100,7 +109,7 @@
       <button class="icon" id="dismissAirport" aria-label="Dismiss airport"><svg><use href="#close"/></svg></button>
       <strong></strong><p></p><button class="text" id="startHere">Add flight from here</button>
     </div>
-    <div class="credits">Natural Earth · OurAirports</div>
+    <div class="credits"><span id="imageCredit" hidden>NASA Earth Observatory · </span>Natural Earth · OurAirports</div>
   </section>
 </main>
 <div id="flightMenu" role="menu" aria-label="Flight actions" hidden>
@@ -117,7 +126,7 @@
   <p>Right-click a flight to edit or delete it. You can also press Shift+F10 on a focused flight or press and hold on a touchscreen.</p>
   <p>The map shows great-circle connections. Distances are estimates. No online lookup is used.</p>
   <p>Flights are saved on this Mac in <code>data/flights.sqlite3</code> inside the project. Stop the server before copying it for backup.</p>
-  <p>Map data by Natural Earth. Airport data from OurAirports.</p>
+  <p>Map data by Natural Earth. Airport data from OurAirports. Satellite and Night use local copies of NASA Earth Observatory’s Blue Marble (July 2004) and Black Marble (2016).</p>
   <form method="dialog"><button class="primary">Got it</button></form>
 </dialog>
 </body>

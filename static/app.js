@@ -492,7 +492,10 @@ document.querySelectorAll('.cancel').forEach(b=>b.onclick = () => { if (!pending
 document.addEventListener('keydown',e=>{
   if (document.querySelector('dialog[open]')) return;
   if (e.key === 'Escape') {
-    if (!$('layersPanel').hidden) $('layerButton').click();
+    if (!$('layersPanel').hidden) {
+      $('layerButton').click();
+      $('layerButton').focus();
+    }
     else if (main.classList.contains('full')) main.classList.remove('full');
     else if (airport) dismissAirport();
     else if (draft && !pending) finishForm();
@@ -522,7 +525,7 @@ async function init() {
     return;
   }
   try {
-    map = await createMap(airports,selectAirport,selectRoute);
+    map = await createMap(airports,selectAirport,selectRoute,notify);
     drawMap(true);
   } catch (error) {
     console.error(error);

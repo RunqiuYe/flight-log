@@ -19,52 +19,144 @@ const labels = [
   ['Pacific Ocean', -143, -11, true], ['Pacific Ocean', 166, 13, true]
 ];
 
-// Rasterize geography once. The surface is redrawn only when toggling terrain.
-function makeSurface(world, relief, terrain) {
-  const image = document.createElement('canvas');
-  image.width = 4200;
-  image.height = Math.ceil(image.width * miller(Math.PI / 2) / Math.PI);
-  const context = image.getContext('2d');
-  const projection = d3.geoProjection((lambda, phi) => [lambda, miller(phi)])
-    .scale(image.width / (2 * Math.PI)).translate([image.width / 2, image.height / 2]);
-  const path = d3.geoPath(projection, context);
-  const land = topojson.feature(world, world.objects.land);
-  context.save();
-  context.beginPath();
-  path(land);
-  context.fillStyle = '#f5f7f4';
-  context.fill();
-  context.clip();
-  if (terrain) {
-    // Natural Earth relief is equirectangular. Reproject each row to match the outlines.
-    context.globalCompositeOperation = 'multiply';
-    context.globalAlpha = .32;
-    // Draw to an unclipped buffer to avoid reapplying the complex coastline
-    // clipping path for every scanline.
-    const buffer = document.createElement('canvas');
-    buffer.width = image.width;
-    buffer.height = image.height;
-    const raster = buffer.getContext('2d');
-    for (let y = 0; y < image.height; y++) {
-      const phi = Math.atan(Math.sinh(.8 * (image.height / 2 - y) * 2 * Math.PI / image.width)) / .8;
-      const sy = (.5 - phi / Math.PI) * relief.height;
-      raster.drawImage(relief, 0, sy, relief.width, 1, 0, y, image.width, 1);
-    }
-    context.drawImage(buffer,0,0);
-    buffer.width = 0;
+const styles = {
+  light: {
+    sea: ['#c2def2','#d3ebf8','#bbdced'], grid: '#f4fcff66',
+    land: '#f8faf8', border: '#beced5', coast: '#9bbed2',
+    route: '#266deeeb', active: '#1754eb', dim: '#5176b961', halo: '#ffffffed',
+    pin: '#195bec', code: '#123e9f', airport: '#3c5674', label: '#778b96', ocean: '#527f9e'
+  },
+  dark: {
+    sea: ['#101f38','#112e4b','#0a1b32'], grid: '#7cb7ec25',
+    land: '#263f5b', border: '#3b5572', coast: '#52738e',
+    route: '#3edcff', active: '#a4f6ff', dim: '#52bfde66', halo: '#0a1b32ed',
+    pin: '#55e6ff', code: '#ccf8ff', airport: '#afc5db', label: '#91a8bf', ocean: '#79a0c0'
+  },
+  satellite: {
+    image: 'geo/blue-marble.jpg', sea: ['#071828','#11385d','#071828'],
+    tint: '#081f3838', border: '#e2efff58',
+    route: '#87edff', active: '#ffffff', dim: '#aedaff80', halo: '#061c39d9',
+    pin: '#87edff', code: '#ffffff', airport: '#d2e4f3', label: '#e3eefa', ocean: '#b5d2eb'
+  },
+  night: {
+    image: 'geo/black-marble.jpg', sea: ['#050b17','#0b1927','#050b17'],
+    tint: '#05163530', border: '#a0b7d52e',
+    route: '#ffba50', active: '#fff2b8', dim: '#eead5e73', halo: '#100e1ded',
+    pin: '#ffca66', code: '#fff2c7', airport: '#d0d8ea', label: '#adb4c7', ocean: '#899cb7'
   }
-  context.restore();
-  context.strokeStyle = '#b4c8cf';
-  context.lineWidth = 2.2;
-  context.beginPath();
-  path(topojson.mesh(world, world.objects.countries, (a, b) => a !== b));
-  context.stroke();
-  context.strokeStyle = '#9bbed2';
-  context.lineWidth = 1.7;
-  context.beginPath();
-  path(land);
-  context.stroke();
+};
+
+const surfaceWidth = 4200;
+const surfaceHeight = Math.ceil(surfaceWidth * miller(Math.PI / 2) / Math.PI);
+
+// Reuse the same coastline and border paths for all styles.
+function geography(world) {
+  const projection = d3.geoProjection((lambda, phi) => [lambda, miller(phi)])
+    .scale(surfaceWidth / (2 * Math.PI)).translate([surfaceWidth / 2, surfaceHeight / 2]);
+  const land = new Path2D(), borders = new Path2D();
+  d3.geoPath(projection, land)(topojson.feature(world, world.objects.land));
+  d3.geoPath(projection, borders)(topojson.mesh(world, world.objects.countries, (a,b) => a !== b));
+  return {land, borders};
+}
+
+async function loadImage(src) {
+  const image = new Image();
+  image.src = src;
+  await image.decode();
   return image;
+}
+
+// The local image maps are equirectangular. Invert Miller at each row's center
+// so the pixels line up with the vector coastlines, airports and routes.
+function paintRaster(context, image) {
+  for (let y = 0; y < surfaceHeight; y++) {
+    const phi = Math.atan(Math.sinh(.8 * (surfaceHeight / 2 - y - .5) * 2 * Math.PI / surfaceWidth)) / .8;
+    const sy = clamp((.5 - phi / Math.PI) * image.height - .5, 0, image.height - 1);
+    context.drawImage(image, 0, sy, image.width, 1, 0, y, surfaceWidth, 1);
+  }
+}
+
+function paintSurface(surface, {land, borders}, style, image) {
+  const context = surface.getContext('2d');
+  context.clearRect(0,0,surfaceWidth,surfaceHeight);
+  if (style.image) {
+    paintRaster(context, image);
+    context.fillStyle = style.tint;
+    context.fillRect(0,0,surfaceWidth,surfaceHeight);
+  } else {
+    context.fillStyle = style.land;
+    context.fill(land);
+    if (image) {
+      // Clip the relief once, instead of clipping every scanline.
+      const buffer = document.createElement('canvas');
+      buffer.width = surfaceWidth;
+      buffer.height = surfaceHeight;
+      paintRaster(buffer.getContext('2d'), image);
+      context.save();
+      context.clip(land);
+      context.globalCompositeOperation = 'multiply';
+      context.globalAlpha = .32;
+      context.drawImage(buffer,0,0);
+      context.restore();
+      buffer.width = 0;
+    }
+    context.strokeStyle = style.coast;
+    context.lineWidth = 1.7;
+    context.stroke(land);
+  }
+  context.strokeStyle = style.border;
+  context.lineWidth = 2.2;
+  context.stroke(borders);
+}
+
+// Show the same Mediterranean area and sample route on each style swatch.
+async function previewStyle(input, {land, borders}) {
+  const style = styles[input.value];
+  const canvas = input.nextElementSibling;
+  const ctx = canvas.getContext('2d');
+  const {width:w, height:h} = canvas;
+  ctx.fillStyle = style.sea[1];
+  ctx.fillRect(0,0,w,h);
+  if (style.image) {
+    try {
+      const image = await loadImage(style.image);
+      ctx.drawImage(image, image.width * 162/360, image.height * 36/180,
+        image.width * 56/360, image.height * 26/180, 0,0,w,h);
+    } catch {
+      // Keep the swatch's solid background if its image is unavailable.
+    }
+  } else {
+    const [x,y] = project([10,41]);
+    const scale = w * 360 / (56 * surfaceWidth);
+    ctx.save();
+    ctx.translate(w/2,h/2);
+    ctx.scale(scale,scale * .84);
+    ctx.translate(-surfaceWidth * (.5 + x), -surfaceHeight/2 - y * surfaceWidth);
+    ctx.fillStyle = style.land;
+    ctx.fill(land);
+    ctx.strokeStyle = style.border;
+    ctx.lineWidth = 3;
+    ctx.stroke(borders);
+    ctx.restore();
+  }
+  ctx.strokeStyle = style.halo;
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  ctx.moveTo(36,62);
+  ctx.quadraticCurveTo(111,5,188,52);
+  ctx.stroke();
+  ctx.strokeStyle = style.route;
+  ctx.lineWidth = 5;
+  ctx.stroke();
+  ctx.strokeStyle = style.halo;
+  ctx.lineWidth = 3;
+  ctx.fillStyle = style.pin;
+  for (const [x,y] of [[36,62],[188,52]]) {
+    ctx.beginPath();
+    ctx.arc(x,y,7,0,2*Math.PI);
+    ctx.fill();
+    ctx.stroke();
+  }
 }
 
 function arc(a, b) {
@@ -113,14 +205,46 @@ export function nearestCurve(paths, x, y, worldWidth) {
   return match;
 }
 
-export async function createMap(airports, onAirport, onRoute) {
+export async function createMap(airports, onAirport, onRoute, notify) {
   const $ = id => document.getElementById(id);
-  const canvas = document.querySelector('canvas');
+  const canvas = document.querySelector('#map > canvas');
   const context = canvas.getContext('2d');
-  const relief = new Image();
-  relief.src = 'geo/relief.jpg';
-  const [world] = await Promise.all([fetch('geo/countries-50m.json').then(r => r.json()), relief.decode()]);
-  let surface = makeSurface(world, relief, true);
+  const shapes = geography(await fetch('geo/countries-50m.json').then(r => r.json()));
+  const surface = document.createElement('canvas');
+  surface.width = surfaceWidth;
+  surface.height = surfaceHeight;
+  const choices = [...$('mapStyles').querySelectorAll('input')];
+  const terrain = $('showTerrain');
+  const styleKey = 'flightlog.mapStyle';
+  let style, styleRequest = 0;
+  async function applyStyle(name) {
+    const request = ++styleRequest;
+    const src = styles[name].image || (terrain.checked && 'geo/relief.jpg');
+    let image;
+    terrain.parentElement.hidden = !!styles[name].image;
+    if (src) {
+      try {
+        image = await loadImage(src);
+      } catch {
+        if (request !== styleRequest) return;
+        if (styles[name].image) {
+          notify('Map image unavailable. Showing Light.');
+          return applyStyle('light');
+        }
+        terrain.checked = false;
+        notify('Terrain image unavailable.');
+      }
+    }
+    // A slower image decode must never override a more recent choice.
+    if (request !== styleRequest) return;
+    style = styles[name];
+    paintSurface(surface, shapes, style, image);
+    choices.find(input => input.value === name).checked = true;
+    $('map').dataset.style = name;
+    $('imageCredit').hidden = !style.image;
+    try { localStorage.setItem(styleKey, name); } catch { /* Storage is optional. */ }
+    schedule();
+  }
   const byCode = new Map(airports.map(a => [a.code,a]));
   const major = hubs.map(code => byCode.get(code)).filter(Boolean);
   // Search includes every airport. At map scale prioritize major scheduled airports.
@@ -190,22 +314,24 @@ export async function createMap(airports, onAirport, onRoute) {
     const landHeight = height() * surface.height / surface.width;
     const left = w / 2 - (cx + .5) * width();
     const sea = context.createLinearGradient(0,0,0,h);
-    sea.addColorStop(0,'#bcd9ef');
-    sea.addColorStop(.48,'#cce6f6');
-    sea.addColorStop(1,'#b5d6ef');
+    sea.addColorStop(0,style.sea[0]);
+    sea.addColorStop(.48,style.sea[1]);
+    sea.addColorStop(1,style.sea[2]);
     context.fillStyle = sea;
     context.fillRect(0,0,w,h);
-    context.beginPath();
-    const step = zoom < 2 ? 15 : zoom < 5 ? 10 : zoom < 12 ? 5 : 1;
-    for (let i = -180; i < 180; i += step) {
-      const x = screen([i / 360,0])[0];
-      context.moveTo(x,0); context.lineTo(x,h);
-      if (Math.abs(i) < 90) {
-        const y = screen(project([0,i]))[1];
-        context.moveTo(0,y); context.lineTo(w,y);
+    if (style.grid) {
+      context.beginPath();
+      const step = zoom < 2 ? 15 : zoom < 5 ? 10 : zoom < 12 ? 5 : 1;
+      for (let i = -180; i < 180; i += step) {
+        const x = screen([i / 360,0])[0];
+        context.moveTo(x,0); context.lineTo(x,h);
+        if (Math.abs(i) < 90) {
+          const y = screen(project([0,i]))[1];
+          context.moveTo(0,y); context.lineTo(w,y);
+        }
       }
+      context.strokeStyle = style.grid; context.lineWidth = .8; context.stroke();
     }
-    context.strokeStyle = '#f4fcff55'; context.lineWidth = .8; context.stroke();
     for (let i = -1; i <= 1; i++) {
       context.drawImage(surface, left + i * width(), h / 2 - cy * height() - landHeight / 2, width(), landHeight);
     }
@@ -231,7 +357,12 @@ export async function createMap(airports, onAirport, onRoute) {
         if (x < half || x > w-half || stopPositions.some(([px,py]) => Math.abs(x-px)<half+40 && Math.abs(y-py)<21)) continue;
         if (!reserve(x,y,half + 4,10)) continue;
         placed.add(name);
-        context.fillStyle = ocean ? '#618dab' : '#82959f';
+        if (style.image) {
+          context.strokeStyle = style.halo;
+          context.lineWidth = 3;
+          context.strokeText(name,x,y);
+        }
+        context.fillStyle = ocean ? style.ocean : style.label;
         context.fillText(name,x,y);
       }
       context.letterSpacing = '0px';
@@ -251,9 +382,11 @@ export async function createMap(airports, onAirport, onRoute) {
       }
       const dim = highlight && !route.active;
       const weight = route.active ? 3.5 : 2.4;
-      context.strokeStyle = dim ? '#ffffff55' : '#ffffffdf';
+      context.globalAlpha = dim ? .4 : 1;
+      context.strokeStyle = style.halo;
       context.lineWidth = weight * 1.8; context.stroke(path);
-      context.strokeStyle = dim ? '#5176b961' : route.active ? '#1754eb' : '#266deeeb';
+      context.globalAlpha = 1;
+      context.strokeStyle = dim ? style.dim : route.active ? style.active : style.route;
       context.lineWidth = weight; context.stroke(path);
       paths.push({points,route});
     }
@@ -265,21 +398,24 @@ export async function createMap(airports, onAirport, onRoute) {
       const label = a.code;
       context.font = visited ? '720 12px Inter,sans-serif' : '620 11px Inter,sans-serif';
       const length = context.measureText(label).width;
-      const dir = x + length + 14 > w ? -1 : 1;
-      const tx = x + dir * (length / 2 + 9);
-      const show = reserve(tx,y,length/2 + (visited ? 5 : 14),visited ? 10 : 16);
-      if (!show && !visited) return;
-      context.fillStyle = visited ? '#195bec' : '#45658b';
-      context.strokeStyle = '#fff'; context.lineWidth = visited ? 2.3 : 1.5;
+      const offset = (x + length + 14 > w ? -1 : 1) * (length / 2 + 9);
+      // Try both sides before moving a visited airport's label above its pin.
+      const positions = visited
+        ? [[x+offset,y], [x-offset,y], [x,y-17], [x,y+17]]
+        : [[x+offset,y]];
+      const position = positions.find(([tx,ty]) => tx > length/2 && tx < w-length/2 &&
+        ty >= 8 && ty <= h-8 && reserve(tx,ty,length/2 + (visited ? 5 : 14),visited ? 9 : 16));
+      if (!position && !visited) return;
+      context.fillStyle = visited ? style.pin : style.airport;
+      context.strokeStyle = style.halo; context.lineWidth = visited ? 2.3 : 1.5;
       context.beginPath(); context.arc(x,y,visited ? 5.5 : 3.5,0,Math.PI*2); context.fill(); context.stroke();
-      if (visited || show) {
+      if (position) {
+        const [tx,ty] = position;
         context.textAlign = 'center'; context.lineWidth = 3.5;
-        context.strokeStyle = '#ffffffed';
-        context.fillStyle = visited ? '#123e9f' : '#3c5674';
-        const ty = visited && !show ? y - 12 : y;
+        context.fillStyle = visited ? style.code : style.airport;
         context.strokeText(label,tx,ty+4); context.fillText(label,tx,ty+4);
       }
-      pins.push({a,x,y,tx,length});
+      pins.push({a,x,y,position,length});
     }
     for (const a of featured.values()) pin(a,true);
     if ($('showAirports').checked) {
@@ -294,7 +430,7 @@ export async function createMap(airports, onAirport, onRoute) {
   const tip = $('mapTip');
   function hit(x,y) {
     const marker = pins.find(p => (Math.hypot(p.x-x,p.y-y)<10) ||
-      (Math.abs(p.tx-x)<p.length/2+3 && Math.abs(p.y-y)<10));
+      (p.position && Math.abs(p.position[0]-x)<p.length/2+3 && Math.abs(p.position[1]-y)<10));
     if (marker) return {a:marker.a, text:marker.a.code + ' · ' + marker.a.name};
     const route = nearestCurve(paths,x,y,width());
     if (route) {
@@ -364,7 +500,14 @@ export async function createMap(airports, onAirport, onRoute) {
   $('zoomOut').onclick = () => zoomAt(zoom / 1.6);
   $('fitButton').onclick = () => {focus=null; $('airportInfo').hidden=true; fit();};
   $('showLabels').onchange = $('showAirports').onchange = schedule;
-  $('showTerrain').onchange = () => {surface=makeSurface(world,relief,$('showTerrain').checked); schedule();};
+  let saved;
+  try { saved = localStorage.getItem(styleKey); } catch { /* Use the default if storage is unavailable. */ }
+  await applyStyle(Object.hasOwn(styles,saved) ? saved : choices.find(input => input.defaultChecked).value);
+  $('mapStyles').onchange = terrain.onchange = () => applyStyle(choices.find(input => input.checked).value);
+  $('layerButton').addEventListener('click', () => {
+    for (const input of choices) previewStyle(input, shapes);
+  }, {once:true});
+  $('layerButton').disabled = false;
   new ResizeObserver(resize).observe(canvas);
   resize();
   return {
