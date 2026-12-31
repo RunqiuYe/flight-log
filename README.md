@@ -1,0 +1,46 @@
+# Flightlog
+
+A personal flight history with a local Java server, SQLite storage and a 2D world map. The app starts with an empty history. The screenshot uses fictional test records.
+
+![Flightlog with an example transpacific route selected](docs/sample.png)
+
+## Start from Terminal
+
+From this project directory, run
+
+```sh
+gradle run
+```
+
+Open [Flightlog](http://127.0.0.1:8765) and keep the terminal open while using the app. Stop with **Ctrl+C**. Use the same command next time to load your saved flights.
+
+This project uses JDK 21+ and Gradle. It was tested on this Mac with JDK 25 and Gradle 9.7.1. The initial build fetches Java dependencies from Maven Central. Those dependencies are already cached on this Mac. Use `gradle --offline run` to launch without network access. The browser only connects to the local server.
+
+## Log a flight
+
+1. Click **Add flight**. Enter a flight number such as `UA 123` and its local departure date.
+2. Enter the departure and arrival airports. Type an IATA or ICAO code, city or airport name. Pick a suggestion or use the arrow keys and Enter. You can also select airport markers on the map.
+3. Review the route and press **Save flight**. Choose **Add another after saving** to keep the date and start a fresh entry immediately.
+
+Each flight represents one leg. Enter a connecting itinerary as separate flights. Duplicate checks use the flight number, date and both airports. This version supports manual entry without online lookup or bulk file import.
+
+## Explore and correct your history
+
+- Select a flight to focus its route. Select it again for the overview. Click a route on the map to filter the list to that airport pair.
+- Search and filter by departure year. The totals follow the current filters. Click the distance total to switch between miles and kilometers. Lines and distances represent great-circle estimates.
+- Use the pencil to edit a record or the trash icon to delete it after confirmation.
+- Drag the map to pan. Use the wheel or zoom buttons, then the fit control to return to the routes. The layers button controls terrain, labels and nearby airport markers.
+
+## Storage and backup
+
+The default history file is `data/flights.sqlite3` in this project. Browser storage and the build directory do not contain your working history. To make a backup, stop the server and copy the SQLite file somewhere safe. To restore, stop the server, preserve a copy of the current database, and put the backup at the same path. Restart Flightlog.
+
+For a different port or database, set `FLIGHTLOG_PORT` or `FLIGHTLOG_DB` when starting the app. For example, `FLIGHTLOG_PORT=9001 gradle run` uses port 9001.
+
+## Development
+
+Run `gradle test` to exercise the API, including restarts against temporary databases. Run `gradle installDist` to build the terminal launcher at `build/install/flightlog/bin/flightlog`. Start it from the project root for the default database location.
+
+- Java source and tests live under `src/`. Static browser assets live under `static/`.
+- The airport index is derived from the public-domain [OurAirports directory](https://ourairports.com/data/). To rebuild the bundled index from an updated CSV, run `node tools/airports.cjs /path/to/airports.csv`. Node is only needed to regenerate this file.
+- The map uses [Natural Earth shaded relief](https://www.naturalearthdata.com/downloads/50m-raster-data/50m-shaded-relief/) and [world-atlas country boundaries](https://github.com/topojson/world-atlas). D3, TopoJSON and Inter are bundled locally. Their license files are in `static/vendor/`.
