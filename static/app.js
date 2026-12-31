@@ -280,7 +280,7 @@ function flightRow(f) {
   const trip = node('span',null,'trip');
   trip.append(node('span',cityLabel(f.from),'city'),icon('plane'),node('span',cityLabel(f.to),'city'));
   const meta = node('span',null,'meta');
-  meta.append(node('b',f.number),node('span',f.from.code+'–'+f.to.code),node('span',dateLabel(f.date)));
+  meta.append(node('b',f.number),node('span',f.from.code+' → '+f.to.code),node('span',dateLabel(f.date)));
   const logo = airlineLogo(f.number);
   pick.append(logo,trip,meta);
   pick.title = f.from.name+' ('+f.from.code+') → '+f.to.name+' ('+f.to.code+')';
