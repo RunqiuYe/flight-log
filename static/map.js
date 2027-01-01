@@ -1,3 +1,5 @@
+import {createTileLayer} from './tiles.js';
+
 // Map coordinates are fractions of one world width. Longitude wraps freely.
 const radians = Math.PI / 180;
 const wrap = x => x - Math.round(x);
@@ -47,7 +49,8 @@ const styles = {
 };
 
 const surfaceWidth = 4200;
-const surfaceHeight = Math.ceil(surfaceWidth * miller(Math.PI / 2) / Math.PI);
+const mapAspect = miller(Math.PI / 2) / Math.PI;
+const surfaceHeight = Math.ceil(surfaceWidth * mapAspect);
 
 // Reuse the same coastline and border paths for all styles.
 function geography(world) {
@@ -80,9 +83,9 @@ function paintSurface(surface, {land, borders}, style, image) {
   const context = surface.getContext('2d');
   context.clearRect(0,0,surfaceWidth,surfaceHeight);
   if (style.image) {
+    // Apply the tint and borders once, after drawing the detail tiles.
     paintRaster(context, image);
-    context.fillStyle = style.tint;
-    context.fillRect(0,0,surfaceWidth,surfaceHeight);
+    return;
   } else {
     context.fillStyle = style.land;
     context.fill(land);
@@ -253,6 +256,7 @@ export async function createMap(airports, onAirport, onRoute, notify) {
   let routes = [], marked = [], pins = [], paths = [], focus = null;
   let callback = 0, autoFit = true;
   const schedule = () => { if (!callback) callback = requestAnimationFrame(draw); };
+  const paintTiles = createTileLayer(schedule);
   const width = () => size * zoom;
   const minimumZoom = () => w / size;
   const height = () => width() * stretch;
@@ -279,7 +283,14 @@ export async function createMap(airports, onAirport, onRoute, notify) {
       constrain();
     }
   }
-  function zoomAt(next, x = w / 2, y = h / 2) {
+  function zoomAt(next, x, y) {
+    // Buttons and keyboard keep the focused airport in place. The wheel
+    // provides its own pointer coordinates.
+    if (x === undefined) {
+      const anchor = focus && pins.find(pin => pin.a.id === focus.id);
+      x = anchor?.x ?? w / 2;
+      y = anchor?.y ?? h / 2;
+    }
     autoFit = false;
     const old = width();
     zoom = clamp(next, minimumZoom(), 80);
@@ -313,6 +324,7 @@ export async function createMap(airports, onAirport, onRoute, notify) {
     if (!w || !h) return;
     const landHeight = height() * surface.height / surface.width;
     const left = w / 2 - (cx + .5) * width();
+    const middle = h / 2 - cy * height();
     const sea = context.createLinearGradient(0,0,0,h);
     sea.addColorStop(0,style.sea[0]);
     sea.addColorStop(.48,style.sea[1]);
@@ -333,7 +345,29 @@ export async function createMap(airports, onAirport, onRoute, notify) {
       context.strokeStyle = style.grid; context.lineWidth = .8; context.stroke();
     }
     for (let i = -1; i <= 1; i++) {
-      context.drawImage(surface, left + i * width(), h / 2 - cy * height() - landHeight / 2, width(), landHeight);
+      context.drawImage(surface, left + i * width(), middle - landHeight / 2, width(), landHeight);
+    }
+    const worldHeight = height() * mapAspect;
+    const top = middle - worldHeight / 2;
+    paintTiles(context, style.image && $('map').dataset.style, {
+      left, top, width:width(), height:worldHeight, w, h, ratio:context.getTransform().a
+    });
+    if (style.image) {
+      context.fillStyle = style.tint;
+      context.fillRect(0,top,w,worldHeight);
+      // Draw crisp country boundaries over the imagery at any zoom.
+      const scale = width() / surfaceWidth;
+      for (let i = -1; i <= 1; i++) {
+        const x = left + i * width();
+        if (x >= w || x + width() <= 0) continue;
+        context.save();
+        context.translate(x, middle - landHeight / 2);
+        context.scale(scale, height() / surfaceWidth);
+        context.lineWidth = clamp(2.2*scale, .55, 1.2) / scale;
+        context.strokeStyle = style.border;
+        context.stroke(shapes.borders);
+        context.restore();
+      }
     }
     const occupied = [];
     function reserve(x,y,rx,ry,force=false) {

@@ -11,8 +11,11 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.SQLException;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 import static flightlog.FlightStore.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -27,7 +30,7 @@ class FlightlogTest {
 
     @BeforeEach
     void start() throws IOException, SQLException {
-        server = Main.start(tmp.resolve("data/history.sqlite3"), 0);
+        server = Main.start(tmp.resolve("data/history.sqlite3"), 0, null);
     }
 
     @AfterEach
@@ -93,6 +96,37 @@ class FlightlogTest {
         }
         assertEquals(404, save(ENTRY, 123L).statusCode());
         assertEquals(0, list().length);
+    }
+
+    @Test
+    void servesOnlyMapTilesFromTheOptionalArchive() throws Exception {
+        var archive = tmp.resolve("map-tiles.zip");
+        assertNull(Main.openTiles(archive));
+        assertEquals("{\"available\":false}", send(request("/api/map-tiles")).body());
+        assertEquals(404, send(request("/tiles/night/3/159/79.jpg")).statusCode());
+        stop();
+        byte[] contents = {4, 8, 15, 16};
+        try (var zip = new ZipOutputStream(Files.newOutputStream(archive))) {
+            for (var name : new String[]{"night/3/159/79.jpg", "satellite/0/0/0.jpg", "other/0/0/0.jpg"}) {
+                zip.putNextEntry(new ZipEntry(name));
+                zip.write(contents);
+                zip.closeEntry();
+            }
+        }
+        try (var tiles = Main.openTiles(archive)) {
+            server = Main.start(tmp.resolve("data/history.sqlite3"), 0, tiles);
+            assertEquals("{\"available\":true}", send(request("/api/map-tiles")).body());
+            for (var name : new String[]{"night/3/159/79.jpg", "satellite/0/0/0.jpg"}) {
+                var response = client.send(request("/tiles/" + name).build(), HttpResponse.BodyHandlers.ofByteArray());
+                assertEquals(200, response.statusCode());
+                assertEquals("image/jpeg", response.headers().firstValue("Content-Type").orElseThrow());
+                assertArrayEquals(contents, response.body());
+            }
+            for (var path : new String[]{"/map-tiles.zip", "/tiles/other/0/0/0.jpg", "/tiles/night/0/0/0.jpg",
+                    "/tiles/night/../data/history.sqlite3"}) {
+                assertEquals(404, send(request(path)).statusCode(), path);
+            }
+        }
     }
 
     @Test
