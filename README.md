@@ -32,7 +32,8 @@ Each flight represents one leg. Enter a connecting itinerary as separate flights
 - The logo comes from the airline code in the flight number. An unknown logo falls back to the code. Hover over a route in the list to see both full airport names.
 - Drag the map to pan. Use the wheel or zoom buttons, then the fit control to return to the routes.
 - Open [Map layers](docs/map-styles.png) in the upper right to choose **Light**, **Dark**, **Satellite** or **Night**. Night is the default. Flightlog remembers your last choice in this browser. Switching styles keeps the current view and flight selection.
-- All four styles work offline. Use the same menu to toggle map labels and nearby airport markers. Light and Dark also have optional terrain shading.
+- All four styles work offline. **Major airports** shows nearby large airports with scheduled service. Turn it off to see just your flight stops and any airport you select in search. Smaller airports are searchable at every zoom level.
+- Use the same menu to toggle map labels. Light and Dark also have optional terrain shading.
 - Zoom in on [Night](docs/night-zoom.png) or [Satellite](docs/satellite-zoom.png) for more detail. The map loads sharper tiles automatically. Search for an airport, then use the zoom buttons or the + and − keys to keep it in view. The wheel zooms around the pointer.
 
 ## Offline map detail

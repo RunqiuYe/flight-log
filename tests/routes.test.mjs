@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import d3 from '../static/vendor/d3.min.js';
-import {flightCurves, nearestCurve} from '../static/map.js';
+import {flightCurves, majorAirports, nearestCurve} from '../static/map.js';
 globalThis.d3 = d3;
 
 const a = {id:1, lon:-122.38, lat:37.62};
@@ -10,6 +10,15 @@ const c = {id:3, lon:-73.78, lat:40.64};
 const trips = Array.from({length:8}, (_,i) => ({
   id:i+1, from:i%2 ? a : b, to:i%2 ? b : a
 }));
+
+test('background markers prioritize hubs and include only large scheduled airports', () => {
+  const airports = [
+    {code:'ALB',rank:4}, {code:'ACK',rank:3}, {code:'FRG',rank:2},
+    {code:'JFK',rank:4}, {code:'AAA',rank:1}, {code:'LHR',rank:0}
+  ];
+  assert.deepEqual(majorAirports(airports).map(a=>a.code), ['JFK','ALB']);
+  assert.equal(airports.length,6);
+});
 
 test('repeat and return flights share one unmodified great-circle arc', () => {
   const [single] = flightCurves([trips[0]],null,null);

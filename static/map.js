@@ -11,8 +11,17 @@ export const miles = (a, b) => d3.geoDistance(point(a), point(b)) * 3958.76;
 
 const hubs = ('JFK LHR HND SIN LAX SYD DXB GRU CPT PEK SFO YVR ORD MEX ATL MIA AMS MAD CDG IST ' +
   'FRA JNB SCL LIM EZE BOG DEL BOM BKK HKG ICN PVG KUL TPE AKL PER SEA YYZ DFW DUB ATH FCO OSL ' +
-  'CAI NBO ADD BNE HNL ANC KEF DOH SVO HEL ARN YYC YUL BOS DEN LAS MSP IAH IAD DEN MUC LIS ' +
+  'CAI NBO ADD BNE HNL ANC KEF DOH SVO HEL ARN YYC YUL BOS DEN LAS MSP IAH IAD MUC LIS ' +
   'CMN LOS JED TLV CGK KIX MEL MNL DPS DME UBN TAS DAC KHI ZRH GIG PTY YEG CUN EWR LGA ORY NRT').split(' ');
+
+// The airport index assigns rank 4 to large airports with scheduled service.
+// Hubs get first choice of label space. Flight stops and search use the full index.
+export function majorAirports(airports) {
+  const major = airports.filter(a => a.rank === 4);
+  const byCode = new Map(major.map(a => [a.code,a]));
+  const priority = hubs.map(code => byCode.get(code)).filter(Boolean);
+  return [...new Set([...priority, ...major])];
+}
 
 const labels = [
   ['NORTH AMERICA', -105, 51], ['SOUTH AMERICA', -58, -12], ['EUROPE', 22, 52],
@@ -248,10 +257,7 @@ export async function createMap(airports, onAirport, onRoute, notify) {
     try { localStorage.setItem(styleKey, name); } catch { /* Storage is optional. */ }
     schedule();
   }
-  const byCode = new Map(airports.map(a => [a.code,a]));
-  const major = hubs.map(code => byCode.get(code)).filter(Boolean);
-  // Search includes every airport. At map scale prioritize major scheduled airports.
-  const candidates = [...new Set([...major, ...airports.filter(a => a.rank > 0)])];
+  const major = majorAirports(airports);
   let w, h, size, stretch, zoom = 1, cx = .015, cy = -.047;
   let routes = [], marked = [], pins = [], paths = [], focus = null;
   let callback = 0, autoFit = true;
@@ -438,7 +444,7 @@ export async function createMap(airports, onAirport, onRoute, notify) {
         ? [[x+offset,y], [x-offset,y], [x,y-17], [x,y+17]]
         : [[x+offset,y]];
       const position = positions.find(([tx,ty]) => tx > length/2 && tx < w-length/2 &&
-        ty >= 8 && ty <= h-8 && reserve(tx,ty,length/2 + (visited ? 5 : 14),visited ? 9 : 16));
+        ty >= 8 && ty <= h-8 && reserve(tx,ty,length/2 + (visited ? 5 : 34),visited ? 9 : 36));
       if (!position && !visited) return;
       context.fillStyle = visited ? style.pin : style.airport;
       context.strokeStyle = style.halo; context.lineWidth = visited ? 2.3 : 1.5;
@@ -453,9 +459,8 @@ export async function createMap(airports, onAirport, onRoute, notify) {
     }
     for (const a of featured.values()) pin(a,true);
     if ($('showAirports').checked) {
-      const max = zoom < 1.65 ? 26 : zoom < 3 ? 67 : zoom < 6 ? 1200 : zoom < 12 ? 4500 : candidates.length;
-      for (let j = 0; j < max; j++) {
-        const a = candidates[j];
+      const nearby = zoom < 3 ? major.slice(0, zoom < 1.65 ? 26 : 67) : major;
+      for (const a of nearby) {
         if (!featured.has(a.id)) pin(a,false);
       }
     }
